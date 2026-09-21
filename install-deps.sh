@@ -67,6 +67,7 @@ install_gnome() {
     sudo $PACKAGE_MANAGER install -y \
 	    gnome-tweaks \
 	    gnome-shell-extension-autohidetopbar \
+	    gnome-shell-extension-appindicator \
 	    gnome-shell-extension-system-monitor \
 	    ptyxis
 }
