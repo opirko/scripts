@@ -48,7 +48,6 @@ install_common_packages() {
     fi
     sudo $PACKAGE_MANAGER install -y \
 	    "$VIM_PACKAGE" \
-	    clang-format \
 	    cmake \
 	    curl \
 	    firefox \
@@ -59,6 +58,7 @@ install_common_packages() {
 	    keepassxc \
 	    mpv \
 	    wget \
+	    qalculate-gtk \
 	    qbittorrent
 }
 
@@ -68,6 +68,7 @@ install_gnome() {
 	    gnome-tweaks \
 	    gnome-shell-extension-autohidetopbar \
 	    gnome-shell-extension-appindicator \
+	    gnome-shell-extension-manager \
 	    gnome-shell-extension-system-monitor \
 	    ptyxis
 }
