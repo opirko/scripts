@@ -1,5 +1,5 @@
 #!/bin/bash
-# Monitors CPU and AMD GPU utilization and temperature in real-time.
+# Monitors CPU and AMD GPU utilization and temperatures in real-time.
 
 INTERVAL=5
 LIMIT=0
@@ -47,9 +47,12 @@ if ! command -v sensors &> /dev/null; then
     exit 1
 fi
 
+GPU_BUSY_PATH=""
+GPU_HWMON_DIR=""
+
 find_amd_gpu_paths() {
     GPU_BUSY_PATH=""
-    GPU_TEMP_PATH=""
+    GPU_HWMON_DIR=""
 
     for card_dev in /sys/class/drm/card*/device; do
         [ -d "$card_dev" ] || continue
@@ -59,8 +62,8 @@ find_amd_gpu_paths() {
                 GPU_BUSY_PATH="$card_dev/gpu_busy_percent"
             fi
             for hwmon_dir in "$card_dev"/hwmon/hwmon*; do
-                if [ -r "$hwmon_dir/temp1_input" ]; then
-                    GPU_TEMP_PATH="$hwmon_dir/temp1_input"
+                if [ -d "$hwmon_dir" ] && compgen -G "$hwmon_dir/temp*_input" > /dev/null; then
+                    GPU_HWMON_DIR="$hwmon_dir"
                     break
                 fi
             done
@@ -76,11 +79,35 @@ get_gpu_stats() {
         gpu_util="N/A"
     fi
 
-    if [ -n "$GPU_TEMP_PATH" ] && [ -r "$GPU_TEMP_PATH" ]; then
-        raw_temp=$(cat "$GPU_TEMP_PATH")
-        gpu_temp=$(awk "BEGIN { printf \"+%.1f°C\", $raw_temp / 1000 }")
+    if [ -n "$GPU_HWMON_DIR" ] && [ -d "$GPU_HWMON_DIR" ]; then
+        local temps=()
+        for input_file in "$GPU_HWMON_DIR"/temp*_input; do
+            [ -r "$input_file" ] || continue
+            local base_prefix="${input_file%_input}"
+            local label_file="${base_prefix}_label"
+            local label=""
+            local raw_temp=""
+            local formatted_temp=""
+
+            if [ -r "$label_file" ]; then
+                label=$(<"$label_file")
+            else
+                label=$(basename "$base_prefix")
+            fi
+
+            raw_temp=$(<"$input_file")
+            formatted_temp=$(awk "BEGIN { printf \"+%.1f°C\", $raw_temp / 1000 }")
+            temps+=("${label}: ${formatted_temp}")
+        done
+
+        if [ "${#temps[@]}" -gt 0 ]; then
+            local IFS=", "
+            gpu_temps="${temps[*]}"
+        else
+            gpu_temps="N/A"
+        fi
     else
-        gpu_temp="N/A"
+        gpu_temps="N/A"
     fi
 }
 
@@ -97,7 +124,7 @@ while true; do
 
     get_gpu_stats
 
-    echo "$(date '+%Y-%m-%d %H:%M:%S'): CPU = $cpu_util ($cpu_temp) | AMD GPU = $gpu_util ($gpu_temp)"
+    echo "$(date '+%Y-%m-%d %H:%M:%S'): CPU = $cpu_util ($cpu_temp) | AMD GPU = $gpu_util [$gpu_temps]"
 
     COUNT=$((COUNT + 1))
     if [ "$LIMIT" -gt 0 ] && [ "$COUNT" -ge "$LIMIT" ]; then
